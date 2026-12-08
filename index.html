@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>待辦事項 · Todo List</title>
+<style>
+  /* ============ 設計變量（多色風格）============ */
+  :root{
+    --bg-0:#0b0b18;
+    --bg-1:#12122a;
+    --c-indigo:#6366f1;
+    --c-blue:#3b82f6;
+    --c-violet:#8b5cf6;
+    --c-pink:#ec4899;
+    --c-rose:#f43f5e;
+    --c-amber:#f59e0b;
+    --c-emerald:#10b981;
+    --c-cyan:#22d3ee;
+    --text:#eef0ff;
+    --text-dim:#9aa0c7;
+    --glass:rgba(255,255,255,0.06);
+    --glass-strong:rgba(255,255,255,0.10);
+    --stroke:rgba(255,255,255,0.12);
+    --radius:20px;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+
+  body{
+    font-family:"Inter","Segoe UI","Noto Sans TC",system-ui,-apple-system,sans-serif;
+    background:var(--bg-0);
+    color:var(--text);
+    min-height:100vh;
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding:48px 16px 80px;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ============ 動態多色背景 ============ */
+  .bg{
+    position:fixed;inset:0;z-index:-1;overflow:hidden;
+    background:
+      radial-gradient(1200px 700px at 15% 8%, rgba(99,102,241,.35), transparent 60%),
+      radial-gradient(900px 600px at 90% 20%, rgba(236,72,153,.28), transparent 60%),
+      radial-gradient(1000px 700px at 80% 95%, rgba(16,185,129,.25), transparent 60%),
+      radial-gradient(800px 600px at 10% 90%, rgba(245,158,11,.22), transparent 60%),
+      var(--bg-1);
+  }
+  .blob{
+    position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;
+    animation:float 16s ease-in-out infinite alternate;
+  }
+  .blob.b1{width:380px;height:380px;background:var(--c-indigo);top:-80px;left:-60px}
+  .blob.b2{width:320px;height:320px;background:var(--c-pink);top:30%;right:-60px;animation-delay:-3s}
+  .blob.b3{width:340px;height:340px;background:var(--c-emerald);bottom:-80px;left:20%;animation-delay:-6s}
+  .blob.b4{width:280px;height:280px;background:var(--c-amber);bottom:10%;right:15%;animation-delay:-9s}
+  .blob.b5{width:260px;height:260px;background:var(--c-blue);top:8%;left:40%;animation-delay:-12s}
+  @keyframes float{
+    0%{transform:translate(0,0) scale(1)}
+    50%{transform:translate(30px,-20px) scale(1.08)}
+    100%{transform:translate(-20px,20px) scale(.95)}
+  }
+
+  /* ============ 主卡片（玻璃質感）============ */
+  .app{
+    width:100%;max-width:620px;
+    background:linear-gradient(160deg,var(--glass-strong),var(--glass));
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    border:1px solid var(--stroke);
+    border-radius:var(--radius);
+    box-shadow:0 30px 80px -20px rgba(0,0,0,.6);
+    overflow:hidden;
+    position:relative;
+    animation:rise .6s cubic-bezier(.2,.9,.3,1.2);
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(24px) scale(.98)}to{opacity:1;transform:none}}
+
+  /* 頂部彩虹條 */
+  .app::before{
+    content:"";position:absolute;top:0;left:0;right:0;height:4px;
+    background:linear-gradient(90deg,var(--c-blue),var(--c-indigo),var(--c-violet),var(--c-pink),var(--c-rose),var(--c-amber),var(--c-emerald),var(--c-cyan));
+    background-size:200% 100%;
+    animation:spectrum 6s linear infinite;
+  }
+  @keyframes spectrum{to{background-position:200% 0}}
+
+  .app-inner{padding:30px 28px 24px}
+
+  /* ============ 標題區 ============ */
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+  .title-wrap h1{
+    font-size:28px;font-weight:800;letter-spacing:-.5px;
+    background:linear-gradient(90deg,var(--c-cyan),var(--c-violet) 50%,var(--c-pink));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .title-wrap p{color:var(--text-dim);font-size:13px;margin-top:4px}
+  .stats{
+    display:flex;gap:8px;flex-shrink:0
+  }
+  .stat{
+    text-align:center;padding:8px 14px;border-radius:14px;min-width:56px;
+    background:var(--glass);border:1px solid var(--stroke)
+  }
+  .stat .num{font-size:20px;font-weight:800}
+  .stat .lbl{font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+  .stat.total .num{color:var(--c-cyan)}
+  .stat.left .num{color:var(--c-amber)}
+  .stat.done .num{color:var(--c-emerald)}
+
+  /* ============ 進度條 ============ */
+  .progress{margin-bottom:20px}
+  .progress-top{display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);margin-bottom:8px}
+  .progress-bar{
+    height:10px;border-radius:20px;background:var(--glass);
+    overflow:hidden;border:1px solid var(--stroke);position:relative
+  }
+  .progress-fill{
+    height:100%;width:0%;border-radius:20px;
+    background:linear-gradient(90deg,var(--c-indigo),var(--c-pink),var(--c-emerald));
+    background-size:200% 100%;animation:spectrum 4s linear infinite;
+    transition:width .5s cubic-bezier(.4,0,.2,1)
+  }
+
+  /* ============ 新增表單 ============ */
+  .add-form{
+    display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap
+  }
+  .add-form input[type=text]{
+    flex:1;min-width:180px;
+    padding:14px 16px;font-size:15px;color:var(--text);
+    background:var(--glass);border:1px solid var(--stroke);border-radius:14px;
+    outline:none;transition:.2s;
+  }
+  .add-form input[type=text]::placeholder{color:var(--text-dim)}
+  .add-form input[type=text]:focus{
+    border-color:var(--c-indigo);box-shadow:0 0 0 3px rgba(99,102,241,.3)
+  }
+  .priority-select{
+    display:flex;align-items:center;gap:8px;padding:0 4px;
+    background:var(--glass);border:1px solid var(--stroke);border-radius:14px;
+  }
+  .priority-select select{
+    appearance:none;-webkit-appearance:none;background:transparent;border:none;
+    color:var(--text);font-size:14px;font-weight:600;padding:14px 6px;cursor:pointer;outline:none
+  }
+  .priority-select select option{background:#1a1a30;color:var(--text)}
+  .add-btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    padding:0 20px;border:none;border-radius:14px;cursor:pointer;
+    font-size:15px;font-weight:700;color:#fff;
+    background:linear-gradient(135deg,var(--c-indigo),var(--c-pink));
+    transition:.2s;box-shadow:0 8px 20px -8px rgba(236,72,153,.6)
+  }
+  .add-btn:hover{transform:translateY(-2px);box-shadow:0 12px 26px -8px rgba(236,72,153,.7)}
+  .add-btn:active{transform:translateY(0)}
+  .add-btn svg{width:18px;height:18px}
+
+  /* ============ 過濾標籤 ============ */
+  .filters{display:flex;align-items:center;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+  .tab{
+    padding:8px 16px;font-size:13px;font-weight:600;color:var(--text-dim);
+    background:var(--glass);border:1px solid var(--stroke);border-radius:20px;cursor:pointer;transition:.2s
+  }
+  .tab:hover{color:var(--text)}
+  .tab.active{
+    color:#fff;background:linear-gradient(135deg,var(--c-blue),var(--c-violet));border-color:transparent;
+    box-shadow:0 6px 16px -6px rgba(59,130,246,.6)
+  }
+  .clear{
+    margin-left:auto;font-size:13px;color:var(--text-dim);background:transparent;
+    border:1px solid transparent;border-radius:20px;padding:8px 14px;cursor:pointer;transition:.2s
+  }
+  .clear:hover{color:var(--c-rose);border-color:rgba(244,63,94,.4);background:rgba(244,63,94,.08)}
+  .clear:disabled{opacity:.35;cursor:not-allowed}
+
+  /* ============ 清單 ============ */
+  .todo-list{list-style:none;display:flex;flex-direction:column;gap:10px;min-height:40px}
+  .todo{
+    display:flex;align-items:center;gap:12px;
+    padding:14px 14px 14px 0;border-radius:14px;
+    background:var(--glass);border:1px solid var(--stroke);
+    border-left:4px solid transparent;position:relative;
+    transition:transform .15s,background .2s,border-color .2s,box-shadow .2s;
+    animation:pop .3s ease;
+  }
+  @keyframes pop{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+  .todo:hover{background:var(--glass-strong)}
+  .todo.dragging{opacity:.4;transform:scale(.98)}
+
+  /* 優先級色帶 */
+  .todo[data-priority=high]{border-left-color:var(--c-rose);background:linear-gradient(90deg,rgba(244,63,94,.14),var(--glass))}
+  .todo[data-priority=medium]{border-left-color:var(--c-amber);background:linear-gradient(90deg,rgba(245,158,11,.12),var(--glass))}
+  .todo[data-priority=low]{border-left-color:var(--c-emerald);background:linear-gradient(90deg,rgba(16,185,129,.12),var(--glass))}
+
+  .check{
+    flex-shrink:0;width:24px;height:24px;border-radius:50%;
+    border:2px solid var(--stroke);background:transparent;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;transition:.2s;padding:0
+  }
+  .check svg{width:14px;height:14px;stroke:#fff;stroke-width:3;opacity:0;transform:scale(.5);transition:.2s}
+  .todo.done .check{
+    background:linear-gradient(135deg,var(--c-emerald),var(--c-cyan));border-color:transparent;
+    box-shadow:0 4px 12px -4px rgba(16,185,129,.7)
+  }
+  .todo.done .check svg{opacity:1;transform:scale(1)}
+
+  .content{flex:1;min-width:0}
+  .text{
+    font-size:15px;font-weight:500;word-break:break-word;line-height:1.4;transition:.2s
+  }
+  .todo.done .text{color:var(--text-dim);text-decoration:line-through;text-decoration-color:var(--c-emerald);text-decoration-thickness:2px}
+
+  .badge{
+    display:inline-block;font-size:10px;font-weight:700;letter-spacing:.5px;
+    padding:2px 8px;border-radius:10px;margin-top:5px;text-transform:uppercase
+  }
+  .badge.high{background:rgba(244,63,94,.2);color:#ff8fa3}
+  .badge.medium{background:rgba(245,158,11,.2);color:#ffce7a}
+  .badge.low{background:rgba(16,185,129,.2);color:#5fe3a8}
+
+  .actions{display:flex;gap:4px;flex-shrink:0;opacity:0;transition:.2s}
+  .todo:hover .actions{opacity:1}
+  .icon-btn{
+    width:34px;height:34px;border:none;background:var(--glass);
+    border-radius:10px;color:var(--text-dim);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;transition:.15s
+  }
+  .icon-btn svg{width:16px;height:16px}
+  .icon-btn:hover{color:var(--text);background:var(--glass-strong)}
+  .icon-btn.edit:hover{color:var(--c-cyan)}
+  .icon-btn.del:hover{color:var(--c-rose);background:rgba(244,63,94,.15)}
+
+  /* 行內編輯 */
+  .edit-input{
+    width:100%;font:inherit;font-size:15px;color:var(--text);
+    background:transparent;border:none;border-bottom:2px solid var(--c-cyan);outline:none;padding:2px 0
+  }
+
+  /* 空狀態 */
+  .empty{
+    text-align:center;padding:40px 20px;color:var(--text-dim);display:none
+  }
+  .empty.show{display:block;animation:pop .4s ease}
+  .empty .emoji{font-size:44px;margin-bottom:12px}
+  .empty h3{font-size:17px;color:var(--text);margin-bottom:6px}
+  .empty p{font-size:13px}
+
+  footer{margin-top:22px;text-align:center;font-size:12px;color:var(--text-dim)}
+  footer kbd{
+    background:var(--glass);border:1px solid var(--stroke);border-radius:5px;
+    padding:1px 6px;font-size:11px;font-family:inherit
+  }
+
+  @media(max-width:520px){
+    .stats{width:100%}
+    .stat{flex:1;min-width:0}
+    .add-btn{width:100%;padding:14px}
+    .actions{opacity:1}
+  }
+</style>
+</head>
+<body>
+  <div class="bg">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+    <div class="blob b4"></div>
+    <div class="blob b5"></div>
+  </div>
+
+  <main class="app">
+    <div class="app-inner">
+      <header>
+        <div class="title-wrap">
+          <h1>待辦事項</h1>
+          <p id="today">—</p>
+        </div>
+        <div class="stats">
+          <div class="stat total"><div class="num" id="statTotal">0</div><div class="lbl">總數</div></div>
+          <div class="stat left"><div class="num" id="statLeft">0</div><div class="lbl">未完成</div></div>
+          <div class="stat done"><div class="num" id="statDone">0</div><div class="lbl">已完成</div></div>
+        </div>
+      </header>
+
+      <div class="progress">
+        <div class="progress-top">
+          <span>完成進度</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+
+      <form class="add-form" id="addForm">
+        <input type="text" id="newText" placeholder="加入新的待辦事項…" autocomplete="off" maxlength="200">
+        <label class="priority-select" title="優先級">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text-dim)"><path d="M12 2v20M2 12h20"/></svg>
+          <select id="newPriority">
+            <option value="high">高優先</option>
+            <option value="medium" selected>中優先</option>
+            <option value="low">低優先</option>
+          </select>
+        </label>
+        <button type="submit" class="add-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+          加入
+        </button>
+      </form>
+
+      <div class="filters">
+        <button class="tab active" data-filter="all">全部</button>
+        <button class="tab" data-filter="active">未完成</button>
+        <button class="tab" data-filter="done">已完成</button>
+        <button class="clear" id="clearBtn">清除已完成</button>
+      </div>
+
+      <ul class="todo-list" id="list"></ul>
+
+      <div class="empty" id="empty">
+        <div class="emoji">🎉</div>
+        <h3>這裡空空如也</h3>
+        <p>加入第一個待辦事項，開始有效率的一天吧！</p>
+      </div>
+
+      <footer>
+        提示：雙擊 <kbd>文字</kbd> 可編輯 · 拖動項目可排序 · 資料自動儲存於瀏覽器
+      </footer>
+    </div>
+  </main>
+
+<script>
+(function(){
+  "use strict";
+  var STORAGE_KEY = "todos.melody.v1";
+  var PRIO_LABEL = {high:"高", medium:"中", low:"低"};
+  var PRIO_ICON = {
+    high:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    medium:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>',
+    low:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12l7 7 7-7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+  var EDIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  var DEL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+  var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12l5 5L20 7"/></svg>';
+
+  var todos = [];
+  var filter = "all";
+  var editingId = null;
+  var dragId = null;
+
+  /* ---------- 存取 ---------- */
+  function load(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){ todos = JSON.parse(raw); return; }
+    }catch(e){}
+    // 首次載入：示範數據
+    todos = [
+      {id:uid(), text:"歡迎使用待辦清單 ✨", completed:false, priority:"high"},
+      {id:uid(), text:"雙擊文字試下編輯", completed:false, priority:"medium"},
+      {id:uid(), text:"記得每日喝水", completed:true, priority:"low"}
+    ];
+    save();
+  }
+  function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); }
+  function uid(){ return "t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+
+  /* ---------- 元件 ---------- */
+  var $ = function(id){ return document.getElementById(id); };
+  var listEl=$("list"), emptyEl=$("empty");
+
+  function dateStr(){
+    var d=new Date();
+    var week=["日","一","二","三","四","五","六"][d.getDay()];
+    return d.getFullYear()+" 年 "+(d.getMonth()+1)+" 月 "+d.getDate()+" 日 · 星期"+week;
+  }
+
+  function render(){
+    listEl.innerHTML="";
+    var visible = todos.filter(function(t){
+      if(filter==="active") return !t.completed;
+      if(filter==="done") return t.completed;
+      return true;
+    });
+
+    visible.forEach(function(t){
+      var li=document.createElement("li");
+      li.className="todo"+(t.completed?" done":"");
+      li.dataset.id=t.id;
+      li.dataset.priority=t.priority;
+      li.draggable=true;
+
+      var check=document.createElement("button");
+      check.className="check";check.title="標記為已完成";
+      check.innerHTML=CHECK_SVG;
+      check.addEventListener("click",function(){ toggle(t.id); });
+
+      var content=document.createElement("div");
+      content.className="content";
+
+      if(editingId===t.id){
+        var input=document.createElement("input");
+        input.className="edit-input";input.value=t.text;input.maxLength=200;
+        var done=function(){
+          var v=input.value.trim();
+          if(v) t.text=v;
+          editingId=null;save();render();
+        };
+        input.addEventListener("keydown",function(e){
+          if(e.key==="Enter"){done();}
+          if(e.key==="Escape"){editingId=null;render();}
+        });
+        input.addEventListener("blur",done);
+        content.appendChild(input);
+      }else{
+        var span=document.createElement("div");
+        span.className="text";span.textContent=t.text;
+        span.addEventListener("dblclick",function(){ startEdit(t.id); });
+        content.appendChild(span);
+        var badge=document.createElement("span");
+        badge.className="badge "+t.priority;
+        badge.textContent=PRIO_LABEL[t.priority];
+        content.appendChild(badge);
+      }
+
+      var actions=document.createElement("div");
+      actions.className="actions";
+      var editBtn=document.createElement("button");
+      editBtn.className="icon-btn edit";editBtn.title="編輯";editBtn.innerHTML=EDIT_ICON;
+      editBtn.addEventListener("click",function(){ startEdit(t.id); });
+      var delBtn=document.createElement("button");
+      delBtn.className="icon-btn del";delBtn.title="刪除";delBtn.innerHTML=DEL_ICON;
+      delBtn.addEventListener("click",function(){ remove(t.id); });
+      actions.appendChild(editBtn);actions.appendChild(delBtn);
+
+      li.appendChild(check);li.appendChild(content);li.appendChild(actions);
+      li.addEventListener("dragstart",onDragStart);
+      li.addEventListener("dragover",onDragOver);
+      li.addEventListener("drop",onDrop);
+      li.addEventListener("dragend",onDragEnd);
+      listEl.appendChild(li);
+    });
+
+    // 空狀態（視圖無項目時顯示）
+    var showEmpty = visible.length===0;
+    emptyEl.classList.toggle("show", showEmpty);
+    if(showEmpty){
+      emptyEl.querySelector("h3").textContent =
+        todos.length===0 ? "這裡空空如也" : "此分類暫無項目";
+      emptyEl.querySelector(".emoji").textContent =
+        todos.length===0 ? "🎉" : "📭";
+      emptyEl.querySelector("p").textContent =
+        todos.length===0 ? "加入第一個待辦事項，開始有效率的一天吧！" : "切換到其他分類看看吧。";
+    }
+
+    updateStats();
+  }
+
+  function updateStats(){
+    var total=todos.length;
+    var done=todos.filter(function(t){return t.completed;}).length;
+    var left=total-done;
+    var pct = total? Math.round(done/total*100) : 0;
+    $("statTotal").textContent=total;
+    $("statLeft").textContent=left;
+    $("statDone").textContent=done;
+    $("progressPct").textContent=pct+"%";
+    $("progressFill").style.width=pct+"%";
+    $("clearBtn").disabled = done===0;
+  }
+
+  /* ---------- 操作 ---------- */
+  function add(text,priority){
+    text=text.trim();
+    if(!text) return;
+    todos.unshift({id:uid(),text:text,completed:false,priority:priority});
+    save();render();
+  }
+  function remove(id){
+    todos=todos.filter(function(t){return t.id!==id;});
+    if(editingId===id) editingId=null;
+    save();render();
+  }
+  function toggle(id){
+    todos.forEach(function(t){ if(t.id===id) t.completed=!t.completed; });
+    save();render();
+  }
+  function startEdit(id){ editingId=id; render();
+    var inp=listEl.querySelector(".edit-input"); if(inp){inp.focus();inp.select();} }
+  function clearCompleted(){
+    todos=todos.filter(function(t){return !t.completed;});
+    save();render();
+  }
+
+  /* ---------- 拖動排序 ---------- */
+  function onDragStart(e){
+    dragId=this.dataset.id;
+    this.classList.add("dragging");
+    e.dataTransfer.effectAllowed="move";
+  }
+  function onDragOver(e){
+    e.preventDefault();
+    var after=getAfter(listEl,e.clientY);
+    var dragEl=listEl.querySelector(".todo.dragging");
+    if(!dragEl) return;
+    if(after==null){ listEl.appendChild(dragEl); }
+    else{ listEl.insertBefore(dragEl,after); }
+  }
+  function onDrop(e){ e.preventDefault(); reorderFromDOM(); }
+  function onDragEnd(){ this.classList.remove("dragging"); dragId=null; reorderFromDOM(); }
+  function getAfter(container,y){
+    var els=[].slice.call(container.querySelectorAll(".todo:not(.dragging)"));
+    var closest={offset:-Infinity,el:null};
+    els.forEach(function(child){
+      var box=child.getBoundingClientRect();
+      var offset=y-box.top-box.height/2;
+      if(offset<0 && offset>closest.offset) closest={offset:offset,el:child};
+    });
+    return closest.el;
+  }
+  function reorderFromDOM(){
+    var ids=[].map.call(listEl.children,function(li){return li.dataset.id;});
+    var map={};todos.forEach(function(t){map[t.id]=t;});
+    todos=ids.filter(function(id){return map[id];}).map(function(id){return map[id];});
+    save();
+  }
+
+  /* ---------- 事件綁定 ---------- */
+  $("addForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    var text=$("newText").value;
+    var pr=$("newPriority").value;
+    if(!text.trim()){ $("newText").focus(); return; }
+    add(text,pr);
+    $("newText").value="";
+    $("newPriority").value="medium";
+    $("newText").focus();
+  });
+
+  document.querySelectorAll(".tab").forEach(function(tab){
+    tab.addEventListener("click",function(){
+      document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("active");});
+      tab.classList.add("active");
+      filter=tab.dataset.filter;
+      render();
+    });
+  });
+
+  $("clearBtn").addEventListener("click",clearCompleted);
+
+  /* ---------- 啟動 ---------- */
+  $("today").textContent=dateStr();
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
